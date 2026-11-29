@@ -62,3 +62,7 @@ dotnet build src/HzAudioTray/HzAudioTray.csproj -c Release
 ```
 
 成果物は `src/HzAudioTray/bin/Release/net48/` に出力される。
+
+## ライセンス
+
+MIT License。詳しくは `LICENSE` を参照。
