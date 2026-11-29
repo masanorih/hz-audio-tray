@@ -95,6 +95,8 @@ exe には署名をしていないので、初めて起動するときに「Wind
 
 .NET SDK 10 があれば Windows / Linux / WSL のどこでもビルドできる。.NET Framework 向けの参照アセンブリは NuGet から自動で取得される。
 
+使う SDK は `global.json` で決めている。10.0.404 以上の 10.0 系 SDK のうち、インストール済みで一番新しいものを使う (`rollForward: latestFeature`)。GitHub Actions も同じ `global.json` から SDK を選ぶ。
+
 ```sh
 dotnet test HzAudioTray.slnx
 dotnet build src/HzAudioTray/HzAudioTray.csproj -c Release

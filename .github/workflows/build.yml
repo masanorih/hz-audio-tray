@@ -21,9 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # 使う SDK は global.json で決める (手元と同じ)。
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Check that the tag matches the version
         if: startsWith(github.ref, 'refs/tags/v')
