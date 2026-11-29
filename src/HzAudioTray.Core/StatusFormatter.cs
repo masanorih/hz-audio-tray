@@ -101,6 +101,10 @@ public static class StatusFormatter
     public static string FormatFrequency(int frequency) =>
         frequency.ToString(CultureInfo.InvariantCulture) + " Hz";
 
+    /// <summary>"320 Hz" や "59.94 Hz" の形にする。不明なら "不明"。</summary>
+    public static string FormatFrequency(RefreshRate rate) =>
+        throw new NotImplementedException();
+
     private static bool HasAudioDevice(StatusSnapshot snapshot) =>
         !string.IsNullOrWhiteSpace(snapshot.AudioDeviceName);
 

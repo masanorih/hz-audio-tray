@@ -9,6 +9,11 @@ public class DisplayModeCatalogTests
 
     private static DisplayResolution R(int width, int height) => new(width, height);
 
+    private static ExactDisplayMode E(int width, int height, uint numerator, uint denominator) =>
+        new(width, height, new RefreshRate(numerator, denominator));
+
+    private static RefreshRate Rate(uint numerator, uint denominator = 1) => new(numerator, denominator);
+
     // ---- Resolutions ----
 
     [Fact]
@@ -182,5 +187,173 @@ public class DisplayModeCatalogTests
             M(1920, 1080, 60));
 
         Assert.Equal([R(1920, 1080), R(1280, 720)], catalog.Resolutions);
+    }
+
+    // ---- RefreshRateOf: 正確なモード (DXGI) との対応 ----
+
+    [Fact]
+    public void RefreshRateOf_ReturnsWholeNumberWithoutExactModes()
+    {
+        var catalog = DisplayModeCatalog.Create([M(1920, 1080, 60), M(1920, 1080, 59)], M(1920, 1080, 60));
+
+        Assert.Equal(Rate(59), catalog.RefreshRateOf(R(1920, 1080), 59));
+    }
+
+    [Fact]
+    public void RefreshRateOf_UsesExactRateThatTruncatesToFrequency()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 60), M(1920, 1080, 59), M(1920, 1080, 119)],
+            M(1920, 1080, 60),
+            [E(1920, 1080, 60, 1), E(1920, 1080, 60000, 1001), E(1920, 1080, 120000, 1001)]);
+
+        Assert.Equal(Rate(60000, 1001), catalog.RefreshRateOf(R(1920, 1080), 59));
+        Assert.Equal(Rate(120000, 1001), catalog.RefreshRateOf(R(1920, 1080), 119));
+    }
+
+    [Fact]
+    public void RefreshRateOf_PrefersTruncatedMatchOverRoundedMatch()
+    {
+        // 59.94 Hz は四捨五入すると 60 になるが、60 Hz ちょうどのモードがあればそちらを使う。
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 60), M(1920, 1080, 59)],
+            M(1920, 1080, 59),
+            [E(1920, 1080, 60000, 1001), E(1920, 1080, 60, 1)]);
+
+        Assert.Equal(Rate(60), catalog.RefreshRateOf(R(1920, 1080), 60));
+    }
+
+    [Fact]
+    public void RefreshRateOf_UsesRoundedMatchWhenNothingTruncatesToFrequency()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(2560, 1440, 144)],
+            M(2560, 1440, 144),
+            [E(2560, 1440, 143981, 1000)]);
+
+        Assert.Equal(Rate(143981, 1000), catalog.RefreshRateOf(R(2560, 1440), 144));
+    }
+
+    [Fact]
+    public void RefreshRateOf_ReturnsWholeNumberWhenExactRatesAreAmbiguous()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59)],
+            M(1920, 1080, 59),
+            [E(1920, 1080, 60000, 1001), E(1920, 1080, 5995, 100)]);
+
+        Assert.Equal(Rate(59), catalog.RefreshRateOf(R(1920, 1080), 59));
+    }
+
+    [Fact]
+    public void RefreshRateOf_TreatsRatesShownAsSameValueAsOne()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59)],
+            M(1920, 1080, 59),
+            [E(1920, 1080, 60000, 1001), E(1920, 1080, 59940, 1000)]);
+
+        Assert.Equal("59.94", StatusFormatter.FormatHz(catalog.RefreshRateOf(R(1920, 1080), 59)));
+    }
+
+    [Fact]
+    public void RefreshRateOf_IgnoresExactModesOfOtherResolutions()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59), M(1280, 720, 59)],
+            M(1920, 1080, 59),
+            [E(1280, 720, 60000, 1001)]);
+
+        Assert.Equal(Rate(59), catalog.RefreshRateOf(R(1920, 1080), 59));
+    }
+
+    [Fact]
+    public void RefreshRateOf_IgnoresUnknownExactRates()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59)],
+            M(1920, 1080, 59),
+            [E(1920, 1080, 59, 0), E(1920, 1080, 0, 0), E(1920, 1080, 60000, 1001)]);
+
+        Assert.Equal(Rate(60000, 1001), catalog.RefreshRateOf(R(1920, 1080), 59));
+    }
+
+    [Fact]
+    public void RefreshRateOf_AlignsExactModesToRotatedCurrentResolution()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59)],
+            M(1080, 1920, 59),
+            [E(1920, 1080, 60000, 1001)]);
+
+        Assert.Equal(Rate(60000, 1001), catalog.RefreshRateOf(R(1080, 1920), 59));
+    }
+
+    // ---- RefreshRateOf: 今のリフレッシュレート (QueryDisplayConfig) との対応 ----
+
+    [Fact]
+    public void RefreshRateOf_UsesCurrentRefreshRateWithoutExactModes()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59)],
+            M(1920, 1080, 59),
+            currentRefreshRate: Rate(60000, 1001));
+
+        Assert.Equal(Rate(60000, 1001), catalog.RefreshRateOf(R(1920, 1080), 59));
+    }
+
+    [Fact]
+    public void RefreshRateOf_PrefersCurrentRefreshRateForCurrentMode()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59)],
+            M(1920, 1080, 59),
+            [E(1920, 1080, 60000, 1001)],
+            Rate(5995, 100));
+
+        Assert.Equal(Rate(5995, 100), catalog.RefreshRateOf(R(1920, 1080), 59));
+    }
+
+    [Fact]
+    public void RefreshRateOf_IgnoresCurrentRefreshRateThatDoesNotMatchFrequency()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59)],
+            M(1920, 1080, 59),
+            [E(1920, 1080, 60000, 1001)],
+            Rate(75));
+
+        Assert.Equal(Rate(60000, 1001), catalog.RefreshRateOf(R(1920, 1080), 59));
+    }
+
+    [Fact]
+    public void RefreshRateOf_UsesCurrentRefreshRateOnlyForCurrentMode()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 59), M(1920, 1080, 60), M(1280, 720, 59)],
+            M(1920, 1080, 59),
+            currentRefreshRate: Rate(60000, 1001));
+
+        Assert.Equal(Rate(59), catalog.RefreshRateOf(R(1280, 720), 59));
+        Assert.Equal(Rate(60), catalog.RefreshRateOf(R(1920, 1080), 60));
+    }
+
+    [Fact]
+    public void RefreshRateOf_UsesCurrentRefreshRateForHardwareDefaultFrequency()
+    {
+        var catalog = DisplayModeCatalog.Create(
+            [M(1920, 1080, 60)],
+            M(1920, 1080, 0),
+            currentRefreshRate: Rate(60));
+
+        Assert.Equal(Rate(60), catalog.RefreshRateOf(R(1920, 1080), 0));
+    }
+
+    [Fact]
+    public void RefreshRateOf_ReturnsUnknownForHardwareDefaultFrequencyWithoutCurrentRefreshRate()
+    {
+        var catalog = DisplayModeCatalog.Create([M(1920, 1080, 60)], M(1920, 1080, 0));
+
+        Assert.False(catalog.RefreshRateOf(R(1920, 1080), 0).IsKnown);
     }
 }

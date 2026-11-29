@@ -30,7 +30,15 @@ public sealed class DisplayModeCatalog
     /// 列挙したモードから、今と同じ色深度のプログレッシブ表示だけを残して整理する。
     /// 回転中のディスプレイで縦横が入れ替わって列挙されたときは、今の向きに揃える。
     /// </summary>
-    public static DisplayModeCatalog Create(IEnumerable<DisplayMode> availableModes, DisplayMode current)
+    /// <param name="availableModes">EnumDisplaySettings で列挙したモード。</param>
+    /// <param name="current">今のモード。</param>
+    /// <param name="exactModes">DXGI で列挙した、リフレッシュレートが分数のモード。なければ null。</param>
+    /// <param name="currentRefreshRate">QueryDisplayConfig で取った今のリフレッシュレート。なければ Unknown。</param>
+    public static DisplayModeCatalog Create(
+        IEnumerable<DisplayMode> availableModes,
+        DisplayMode current,
+        IEnumerable<ExactDisplayMode>? exactModes = null,
+        RefreshRate currentRefreshRate = default)
     {
         if (availableModes is null)
         {
@@ -89,6 +97,13 @@ public sealed class DisplayModeCatalog
 
         return new DisplayMode(Current.Width, Current.Height, frequency, Current.BitsPerPixel, false);
     }
+
+    /// <summary>
+    /// 解像度と整数の周波数 (EnumDisplaySettings の値) に対応する正確なリフレッシュレート。
+    /// 特定できなければ整数のまま (frequency / 1) を返す。
+    /// </summary>
+    public RefreshRate RefreshRateOf(DisplayResolution resolution, int frequency) =>
+        throw new NotImplementedException();
 
     private int[] FrequenciesFor(DisplayResolution resolution) =>
         _modes

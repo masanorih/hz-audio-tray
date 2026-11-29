@@ -252,7 +252,19 @@ public class StatusFormatterTests
     [Fact]
     public void FormatFrequency_AppendsHz()
     {
-        Assert.Equal("320 Hz", StatusFormatter.FormatFrequency(320));
+        Assert.Equal("320 Hz", StatusFormatter.FormatFrequency(new RefreshRate(320, 1)));
+    }
+
+    [Fact]
+    public void FormatFrequency_ShowsFractionalRate()
+    {
+        Assert.Equal("59.94 Hz", StatusFormatter.FormatFrequency(new RefreshRate(60000, 1001)));
+    }
+
+    [Fact]
+    public void FormatFrequency_ShowsUnknownRate()
+    {
+        Assert.Equal("不明", StatusFormatter.FormatFrequency(RefreshRate.Unknown));
     }
 
     // ---- DisplayMenuText ----
