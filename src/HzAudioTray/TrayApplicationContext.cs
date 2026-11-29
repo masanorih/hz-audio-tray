@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -24,6 +23,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private const int PollMilliseconds = 5000;
 
     private readonly ContextMenuStrip _menu;
+    private readonly Font _titleFont;
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _audioItem;
     private readonly ToolStripSeparator _displaysEnd;
@@ -38,6 +38,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _lastLightTaskbar;
     private int _lastIconSize;
     private Icon? _currentIcon;
+    private AboutDialog? _aboutDialog;
     private bool _menuStale;
     private bool _changingDisplayMode;
     private bool _disposed;
@@ -47,6 +48,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // Control を作ると WindowsFormsSynchronizationContext が設定される。
         _menu = new ContextMenuStrip();
         _uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+
+        // 一番上にアプリ名の見出しを出す。ラベルなのでクリックしても何も起きない。
+        _titleFont = new Font(_menu.Font, FontStyle.Bold);
+        var titleItem = new ToolStripLabel(AppInfo.Name) { Font = _titleFont };
 
         // サブメニューの中身は開くたびに取り直す。矢印を出すために仮の項目を入れておく。
         _audioItem = new ToolStripMenuItem();
@@ -58,13 +63,19 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _startupItem = new ToolStripMenuItem("Windows の起動時に実行") { CheckOnClick = false };
         _startupItem.Click += (_, _) => ToggleStartup();
 
+        var aboutItem = new ToolStripMenuItem(AppInfo.Name + " について");
+        aboutItem.Click += (_, _) => _uiContext.Post(_ => ShowAbout(), null);
+
         var exitItem = new ToolStripMenuItem("終了");
         exitItem.Click += (_, _) => ExitThread();
 
+        _menu.Items.Add(titleItem);
+        _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(_audioItem);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(_displaysEnd);
         _menu.Items.Add(_startupItem);
+        _menu.Items.Add(aboutItem);
         _menu.Items.Add(exitItem);
         _menu.Opening += (_, _) =>
         {
@@ -126,9 +137,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _audioMonitor.Dispose();
             }
 
+            _aboutDialog?.Dispose();
+            _aboutDialog = null;
+
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
             _menu.Dispose();
+            _titleFont.Dispose();
             ReleaseIcon(_currentIcon);
             _currentIcon = null;
         }
@@ -318,7 +333,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _audioItem.DropDownItems.Add(new ToolStripSeparator());
         var settingsItem = new ToolStripMenuItem("サウンド設定を開く");
-        settingsItem.Click += (_, _) => OpenSettings("ms-settings:sound");
+        settingsItem.Click += (_, _) => ShellLauncher.TryOpen("ms-settings:sound");
         _audioItem.DropDownItems.Add(settingsItem);
     }
 
@@ -407,7 +422,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         parent.DropDownItems.Add(new ToolStripSeparator());
         var settingsItem = new ToolStripMenuItem("ディスプレイの詳細設定を開く");
-        settingsItem.Click += (_, _) => OpenSettings("ms-settings:display-advanced");
+        settingsItem.Click += (_, _) => ShellLauncher.TryOpen("ms-settings:display-advanced");
         parent.DropDownItems.Add(settingsItem);
     }
 
@@ -535,15 +550,34 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private static void OpenSettings(string uri)
+    /// <summary>About ダイアログを出す。すでに開いていれば前面に出すだけにする。</summary>
+    private void ShowAbout()
     {
-        try
+        if (_disposed)
         {
-            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();
+            return;
         }
-        catch (System.ComponentModel.Win32Exception)
+
+        if (_aboutDialog is { IsDisposed: false })
         {
-            // 設定アプリが開けない環境では何もしない。
+            if (_aboutDialog.WindowState == FormWindowState.Minimized)
+            {
+                _aboutDialog.WindowState = FormWindowState.Normal;
+            }
+
+            _aboutDialog.Activate();
+            return;
         }
+
+        var dialog = new AboutDialog();
+        dialog.FormClosed += (_, _) =>
+        {
+            if (ReferenceEquals(_aboutDialog, dialog))
+            {
+                _aboutDialog = null;
+            }
+        };
+        _aboutDialog = dialog;
+        dialog.Show();
     }
 }

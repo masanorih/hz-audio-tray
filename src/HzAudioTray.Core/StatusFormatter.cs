@@ -13,6 +13,7 @@ public static class StatusFormatter
     public const int NotifyIconTextMaxLength = 63;
 
     private const string Unknown = "?";
+    private const string UnknownText = "不明";
     private const string Ellipsis = "…";
     private const string NoAudioDevice = "出力デバイスなし";
     private const string NoDisplays = "ディスプレイ情報なし";
@@ -98,8 +99,29 @@ public static class StatusFormatter
     /// コミットハッシュは先頭 7 文字に縮め、それ以外のビルドメタデータはそのまま括弧に入れる。
     /// バージョンがなければ "不明"。
     /// </summary>
-    public static string FormatVersion(string? informationalVersion) =>
-        throw new NotImplementedException();
+    public static string FormatVersion(string? informationalVersion)
+    {
+        var text = informationalVersion?.Trim() ?? string.Empty;
+        var plus = text.IndexOf('+');
+        var version = (plus >= 0 ? text.Substring(0, plus) : text).Trim();
+        if (version.Length == 0)
+        {
+            return UnknownText;
+        }
+
+        var metadata = plus >= 0 ? text.Substring(plus + 1).Trim() : string.Empty;
+        if (metadata.Length == 0)
+        {
+            return version;
+        }
+
+        if (IsCommitHash(metadata))
+        {
+            metadata = metadata.Substring(0, 7);
+        }
+
+        return version + " (" + metadata + ")";
+    }
 
     /// <summary>"1920 x 1080" の形にする。</summary>
     public static string FormatResolution(DisplayResolution resolution) =>
@@ -107,7 +129,11 @@ public static class StatusFormatter
 
     /// <summary>"320 Hz" や "59.94 Hz" の形にする。不明なら "不明"。</summary>
     public static string FormatFrequency(RefreshRate rate) =>
-        rate.IsKnown ? FormatHz(rate) + " Hz" : "不明";
+        rate.IsKnown ? FormatHz(rate) + " Hz" : UnknownText;
+
+    /// <summary>git のコミットハッシュ (SHA-1 の 40 桁または SHA-256 の 64 桁の 16 進数) か。</summary>
+    private static bool IsCommitHash(string text) =>
+        (text.Length == 40 || text.Length == 64) && text.All(Uri.IsHexDigit);
 
     private static bool HasAudioDevice(StatusSnapshot snapshot) =>
         !string.IsNullOrWhiteSpace(snapshot.AudioDeviceName);
