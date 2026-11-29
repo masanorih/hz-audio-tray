@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HzAudioTray.Core/HzAudioTray.Core.csproj" />
+    <Project Path="src/HzAudioTray/HzAudioTray.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HzAudioTray.Core.Tests/HzAudioTray.Core.Tests.csproj" />
+  </Folder>
+</Solution>

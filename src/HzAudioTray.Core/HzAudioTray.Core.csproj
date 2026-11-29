@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- net48: アプリ本体用 / net10.0: Linux 上でのユニットテスト用 -->
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>HzAudioTray.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>
