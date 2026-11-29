@@ -21,16 +21,49 @@ Windows のタスクトレイに常駐して、メインディスプレイのリ
 - Windows 10 / 11
 - .NET Framework 4.8 (Windows に標準で入っているので追加インストールは不要)
 
-## 使い方
+## インストールと更新
+
+PowerShell で次の 1 行を実行すると、最新のリリースを `%LOCALAPPDATA%\Programs\HzAudioTray` にインストールして起動する。更新するときも同じ 1 行でよい。
+
+```powershell
+irm https://raw.githubusercontent.com/masanorih/hz-audio-tray/main/install.ps1 | iex
+```
+
+`install.ps1` は次のことを行う。
+
+- GitHub Releases から最新のリリースの zip をダウンロードする。同じバージョンがインストール済みなら何もしない (起動していなければ起動する)
+- 起動中の HzAudioTray を終了し、ファイルを上書きしてから起動し直す
+- 新しくインストールしたときは、サインイン時に自動で起動するよう登録する。更新のときは、登録済みの場合だけ登録をインストール先に合わせ、未登録ならそのままにする
+
+オプションを付けるときは、スクリプトを保存してから実行する。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Version 0.1.0
+```
+
+| オプション          | 内容                                                             |
+| ------------------- | ---------------------------------------------------------------- |
+| `-Version <x.y.z>`  | インストールするバージョン。省略すると最新のリリース             |
+| `-InstallDir <dir>` | インストール先。省略すると `%LOCALAPPDATA%\Programs\HzAudioTray` |
+| `-NoAutoStart`      | 自動起動の登録をしない (登録済みの内容も変えない)                |
+| `-Force`            | 同じバージョンがインストール済みでも入れ直す                     |
+
+アンインストールするときは、メニューで「Windows の起動時に実行」をオフにしてから終了し、インストール先のフォルダを削除する。
+
+## 手動でのインストール
 
 1. [Releases](https://github.com/masanorih/hz-audio-tray/releases) から `HzAudioTray-vX.Y.Z.zip` をダウンロードする
 2. zip を展開し、`HzAudioTray.exe`、`HzAudioTray.exe.config`、`HzAudioTray.Core.dll` を同じフォルダに置く (例: `%LOCALAPPDATA%\Programs\HzAudioTray`)
 3. `HzAudioTray.exe` を起動する
-4. Windows 11 では新しいトレイアイコンが隠れたインジケーター (タスクバーの `^`) に入る。常に表示したいときは、アイコンをタスクバーへドラッグするか、「設定 > 個人用設定 > タスクバー > その他のシステム トレイ アイコン」で HzAudioTray をオンにする
 
 exe には署名をしていないので、初めて起動するときに「Windows によって PC が保護されました」と表示されることがある。「詳細情報」を押してから「実行」を押すと起動できる。展開する前に zip のプロパティで「許可する」にチェックを入れておくと、この表示は出ない。
 
 自動起動は `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` に登録する。exe を別の場所へ移したら、メニューから登録し直す。
+
+## 使い方
+
+- タスクトレイのアイコンを左クリックまたは右クリックするとメニューが開く
+- Windows 11 では新しいトレイアイコンが隠れたインジケーター (タスクバーの `^`) に入る。常に表示したいときは、アイコンをタスクバーへドラッグするか、「設定 > 個人用設定 > タスクバー > その他のシステム トレイ アイコン」で HzAudioTray をオンにする
 
 ## 注意点
 
