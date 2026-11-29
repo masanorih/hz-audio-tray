@@ -93,6 +93,14 @@ public static class StatusFormatter
         return display.IsPrimary ? text + " (メイン)" : text;
     }
 
+    /// <summary>
+    /// アセンブリの情報バージョン ("0.1.0+コミットハッシュ" など) を "0.1.0 (dcee32f)" の形にする。
+    /// コミットハッシュは先頭 7 文字に縮め、それ以外のビルドメタデータはそのまま括弧に入れる。
+    /// バージョンがなければ "不明"。
+    /// </summary>
+    public static string FormatVersion(string? informationalVersion) =>
+        throw new NotImplementedException();
+
     /// <summary>"1920 x 1080" の形にする。</summary>
     public static string FormatResolution(DisplayResolution resolution) =>
         resolution.Width.ToString(CultureInfo.InvariantCulture) + " x " + resolution.Height.ToString(CultureInfo.InvariantCulture);

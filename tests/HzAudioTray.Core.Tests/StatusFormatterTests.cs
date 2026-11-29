@@ -241,6 +241,41 @@ public class StatusFormatterTests
         Assert.Equal("出力: なし", StatusFormatter.AudioMenuText(snapshot));
     }
 
+    // ---- FormatVersion ----
+
+    [Theory]
+    [InlineData("0.1.0+dcee32f0cd57c5546d92ea22d43645e2a5684d14", "0.1.0 (dcee32f)")]
+    [InlineData("1.2.3-beta.1+0123456789abcdef0123456789ABCDEF01234567", "1.2.3-beta.1 (0123456)")]
+    public void FormatVersion_ShortensCommitHashInBuildMetadata(string informationalVersion, string expected)
+    {
+        Assert.Equal(expected, StatusFormatter.FormatVersion(informationalVersion));
+    }
+
+    [Fact]
+    public void FormatVersion_KeepsOtherBuildMetadata()
+    {
+        Assert.Equal("1.2.3 (build.5)", StatusFormatter.FormatVersion("1.2.3+build.5"));
+    }
+
+    [Theory]
+    [InlineData("0.1.0", "0.1.0")]
+    [InlineData("0.1.0+", "0.1.0")]
+    [InlineData(" 0.1.0 ", "0.1.0")]
+    public void FormatVersion_ShowsVersionWithoutMetadataAsIs(string informationalVersion, string expected)
+    {
+        Assert.Equal(expected, StatusFormatter.FormatVersion(informationalVersion));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("+dcee32f")]
+    public void FormatVersion_ShowsUnknownForMissingVersion(string? informationalVersion)
+    {
+        Assert.Equal("不明", StatusFormatter.FormatVersion(informationalVersion));
+    }
+
     // ---- FormatResolution / FormatFrequency ----
 
     [Fact]
