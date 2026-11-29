@@ -1,0 +1,8 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- リリースのタグ (v0.1.0 など) は、この値に v を付けたものと一致させる -->
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,76 @@
+name: Build
+
+# main への push と pull request ではテストとビルドだけを行う。
+# v で始まるタグを push したときは、ビルドした zip を GitHub Releases に添付する。
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(dotnet msbuild src/HzAudioTray/HzAudioTray.csproj -getProperty:Version)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Version $version in Directory.Build.props"
+            exit 1
+          fi
+
+      - name: Build
+        run: dotnet build HzAudioTray.slnx -c Release
+
+      - name: Test
+        run: dotnet test HzAudioTray.slnx -c Release --no-build
+
+      - name: Collect files
+        run: |
+          mkdir -p dist
+          cp src/HzAudioTray/bin/Release/net48/HzAudioTray.exe \
+             src/HzAudioTray/bin/Release/net48/HzAudioTray.exe.config \
+             src/HzAudioTray/bin/Release/net48/HzAudioTray.Core.dll \
+             LICENSE README.md dist/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HzAudioTray
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: HzAudioTray
+          path: dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd dist && zip -9 "../HzAudioTray-$TAG.zip" *)
+          gh release create "$TAG" "HzAudioTray-$TAG.zip" \
+            --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes

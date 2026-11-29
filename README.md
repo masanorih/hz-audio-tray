@@ -22,9 +22,12 @@ Windows のタスクトレイに常駐して、メインディスプレイのリ
 
 ## 使い方
 
-1. `HzAudioTray.exe`、`HzAudioTray.exe.config`、`HzAudioTray.Core.dll` を同じフォルダに置く (例: `%LOCALAPPDATA%\Programs\HzAudioTray`)
-2. `HzAudioTray.exe` を起動する
-3. Windows 11 では新しいトレイアイコンが隠れたインジケーター (タスクバーの `^`) に入る。常に表示したいときは、アイコンをタスクバーへドラッグするか、「設定 > 個人用設定 > タスクバー > その他のシステム トレイ アイコン」で HzAudioTray をオンにする
+1. [Releases](https://github.com/masanorih/hz-audio-tray/releases) から `HzAudioTray-vX.Y.Z.zip` をダウンロードする
+2. zip を展開し、`HzAudioTray.exe`、`HzAudioTray.exe.config`、`HzAudioTray.Core.dll` を同じフォルダに置く (例: `%LOCALAPPDATA%\Programs\HzAudioTray`)
+3. `HzAudioTray.exe` を起動する
+4. Windows 11 では新しいトレイアイコンが隠れたインジケーター (タスクバーの `^`) に入る。常に表示したいときは、アイコンをタスクバーへドラッグするか、「設定 > 個人用設定 > タスクバー > その他のシステム トレイ アイコン」で HzAudioTray をオンにする
+
+exe には署名をしていないので、初めて起動するときに「Windows によって PC が保護されました」と表示されることがある。「詳細情報」を押してから「実行」を押すと起動できる。展開する前に zip のプロパティで「許可する」にチェックを入れておくと、この表示は出ない。
 
 自動起動は `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` に登録する。exe を別の場所へ移したら、メニューから登録し直す。
 
@@ -62,6 +65,18 @@ dotnet build src/HzAudioTray/HzAudioTray.csproj -c Release
 ```
 
 成果物は `src/HzAudioTray/bin/Release/net48/` に出力される。
+
+## リリース
+
+GitHub Actions (`.github/workflows/build.yml`) が、`main` への push と pull request でビルドとテストを行う。`v` で始まるタグを push すると、さらに exe などを zip にまとめて GitHub Releases に添付する。
+
+1. `Directory.Build.props` の `Version` を新しいバージョンにしてコミットし、`main` に push する
+2. 同じバージョンに `v` を付けたタグを push する。タグと `Version` が一致しないとリリースは作られない
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
 
 ## ライセンス
 
