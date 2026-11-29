@@ -10,11 +10,16 @@ namespace HzAudioTray.Core;
 public sealed class DisplayModeCatalog
 {
     private readonly DisplayMode[] _modes;
+    private readonly ExactDisplayMode[] _exactModes;
+    private readonly RefreshRate _currentRefreshRate;
 
-    private DisplayModeCatalog(DisplayMode current, DisplayMode[] modes)
+    private DisplayModeCatalog(
+        DisplayMode current, DisplayMode[] modes, ExactDisplayMode[] exactModes, RefreshRate currentRefreshRate)
     {
         Current = current;
         _modes = modes;
+        _exactModes = exactModes;
+        _currentRefreshRate = currentRefreshRate;
 
         Resolutions = _modes
             .Select(m => m.Resolution)
@@ -49,16 +54,27 @@ public sealed class DisplayModeCatalog
             .Where(m => !m.IsInterlaced && m.Frequency > 1 && m.BitsPerPixel == current.BitsPerPixel)
             .ToList();
 
-        if (NeedsSwap(usable, current))
+        if (NeedsSwap(usable.Select(m => m.Resolution).ToList(), current.Resolution))
         {
             usable = usable
                 .Select(m => new DisplayMode(m.Height, m.Width, m.Frequency, m.BitsPerPixel, m.IsInterlaced))
                 .ToList();
         }
 
+        var exact = (exactModes ?? Enumerable.Empty<ExactDisplayMode>())
+            .Where(m => m.RefreshRate.IsKnown)
+            .ToList();
+
+        if (NeedsSwap(exact.Select(m => m.Resolution).ToList(), current.Resolution))
+        {
+            exact = exact
+                .Select(m => new ExactDisplayMode(m.Height, m.Width, m.RefreshRate))
+                .ToList();
+        }
+
         // 今のモードは列挙に含まれていなくても必ず選択肢に出す。
         usable.Add(current);
-        return new DisplayModeCatalog(current, usable.Distinct().ToArray());
+        return new DisplayModeCatalog(current, usable.Distinct().ToArray(), exact.ToArray(), currentRefreshRate);
     }
 
     public DisplayMode Current { get; }
@@ -102,8 +118,43 @@ public sealed class DisplayModeCatalog
     /// 解像度と整数の周波数 (EnumDisplaySettings の値) に対応する正確なリフレッシュレート。
     /// 特定できなければ整数のまま (frequency / 1) を返す。
     /// </summary>
-    public RefreshRate RefreshRateOf(DisplayResolution resolution, int frequency) =>
-        throw new NotImplementedException();
+    /// <remarks>
+    /// 今のモードには、QueryDisplayConfig で取った値を優先して使う (メニューの他の表示と揃えるため)。
+    /// それ以外は DXGI のモードから、切り捨てると frequency になるものを探し、なければ四捨五入で
+    /// frequency になるものを探す。表示上の値 (小数第 2 位) が 1 つに決まらなければ整数のままにする。
+    /// </remarks>
+    public RefreshRate RefreshRateOf(DisplayResolution resolution, int frequency)
+    {
+        if (resolution == CurrentResolution
+            && frequency == Current.Frequency
+            && _currentRefreshRate.IsKnown
+            && (frequency <= 1 || IsCloseTo(_currentRefreshRate, frequency)))
+        {
+            return _currentRefreshRate;
+        }
+
+        // 0 と 1 は「ハードウェア既定」で、周波数そのものではない。
+        if (frequency <= 1)
+        {
+            return RefreshRate.Unknown;
+        }
+
+        var rates = _exactModes
+            .Where(m => m.Resolution == resolution)
+            .Select(m => m.RefreshRate)
+            .ToList();
+
+        var matches = rates.Where(r => Truncate(r) == frequency).ToList();
+        if (matches.Count == 0)
+        {
+            matches = rates.Where(r => Round(r) == frequency).ToList();
+        }
+
+        var shown = matches
+            .GroupBy(r => Math.Round(r.Hz, 2, MidpointRounding.AwayFromZero))
+            .ToList();
+        return shown.Count == 1 ? shown[0].First() : new RefreshRate((uint)frequency, 1);
+    }
 
     private int[] FrequenciesFor(DisplayResolution resolution) =>
         _modes
@@ -113,15 +164,24 @@ public sealed class DisplayModeCatalog
             .OrderByDescending(f => f)
             .ToArray();
 
-    private static bool NeedsSwap(List<DisplayMode> modes, DisplayMode current)
+    private static bool NeedsSwap(List<DisplayResolution> resolutions, DisplayResolution current)
     {
         if (current.Width == current.Height)
         {
             return false;
         }
 
-        var resolution = current.Resolution;
         var swapped = new DisplayResolution(current.Height, current.Width);
-        return !modes.Any(m => m.Resolution == resolution) && modes.Any(m => m.Resolution == swapped);
+        return !resolutions.Contains(current) && resolutions.Contains(swapped);
     }
+
+    private static bool IsCloseTo(RefreshRate rate, int frequency) =>
+        Truncate(rate) == frequency || Round(rate) == frequency;
+
+    /// <summary>整数部分 (切り捨て)。rate は IsKnown であること。</summary>
+    private static long Truncate(RefreshRate rate) => rate.Numerator / rate.Denominator;
+
+    /// <summary>四捨五入した整数。rate は IsKnown であること。</summary>
+    private static long Round(RefreshRate rate) =>
+        (long)((2UL * rate.Numerator + rate.Denominator) / (2UL * rate.Denominator));
 }

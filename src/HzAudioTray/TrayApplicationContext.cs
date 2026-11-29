@@ -359,7 +359,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         ClearDropDown(parent);
 
-        var catalog = SafeLoadCatalog(display.DeviceName);
+        var catalog = SafeLoadCatalog(display);
         if (catalog is null)
         {
             parent.DropDownItems.Add(new ToolStripMenuItem("表示モードを取得できませんでした") { Enabled = false });
@@ -374,21 +374,24 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 if (!isCurrent)
                 {
                     var mode = catalog.ModeForResolution(resolution);
-                    item.Click += (_, _) => _uiContext.Post(_ => ChangeDisplayMode(display, mode), null);
+                    var rate = catalog.RefreshRateOf(mode.Resolution, mode.Frequency);
+                    item.Click += (_, _) => _uiContext.Post(_ => ChangeDisplayMode(display, mode, rate), null);
                 }
 
                 resolutionItem.DropDownItems.Add(item);
             }
 
-            var frequencyItem = new ToolStripMenuItem("リフレッシュレート: " + StatusFormatter.FormatFrequency(catalog.Current.Frequency));
+            var currentRate = catalog.RefreshRateOf(catalog.CurrentResolution, catalog.Current.Frequency);
+            var frequencyItem = new ToolStripMenuItem("リフレッシュレート: " + StatusFormatter.FormatFrequency(currentRate));
             foreach (var frequency in catalog.FrequenciesForCurrentResolution)
             {
                 var isCurrent = frequency == catalog.Current.Frequency;
-                var item = new ToolStripMenuItem(StatusFormatter.FormatFrequency(frequency)) { Checked = isCurrent };
+                var rate = catalog.RefreshRateOf(catalog.CurrentResolution, frequency);
+                var item = new ToolStripMenuItem(StatusFormatter.FormatFrequency(rate)) { Checked = isCurrent };
                 if (!isCurrent)
                 {
                     var mode = catalog.ModeForFrequency(frequency);
-                    item.Click += (_, _) => _uiContext.Post(_ => ChangeDisplayMode(display, mode), null);
+                    item.Click += (_, _) => _uiContext.Post(_ => ChangeDisplayMode(display, mode, rate), null);
                 }
 
                 frequencyItem.DropDownItems.Add(item);
@@ -408,11 +411,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         parent.DropDownItems.Add(settingsItem);
     }
 
-    private static DisplayModeCatalog? SafeLoadCatalog(string deviceName)
+    private static DisplayModeCatalog? SafeLoadCatalog(DisplayInfo display)
     {
         try
         {
-            return DisplayModeService.LoadCatalog(deviceName);
+            return DisplayModeService.LoadCatalog(display.DeviceName, display.RefreshRate);
         }
         catch (Exception ex) when (ex is ExternalException or EntryPointNotFoundException or DllNotFoundException)
         {
@@ -423,7 +426,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     /// <summary>
     /// 一時的に切り替えてから確認ダイアログを出し、維持なら保存、それ以外 (時間切れを含む) なら元に戻す。
     /// </summary>
-    private void ChangeDisplayMode(DisplayInfo display, DisplayMode mode)
+    /// <param name="rate">ダイアログに表示する正確なリフレッシュレート。切り替えには mode の整数値を使う。</param>
+    private void ChangeDisplayMode(DisplayInfo display, DisplayMode mode, RefreshRate rate)
     {
         if (_disposed || _changingDisplayMode)
         {
@@ -443,7 +447,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var displayName = string.IsNullOrWhiteSpace(display.Name) ? "ディスプレイ" : display.Name;
             var description = displayName + " を "
                 + StatusFormatter.FormatResolution(mode.Resolution) + ", "
-                + StatusFormatter.FormatFrequency(mode.Frequency);
+                + StatusFormatter.FormatFrequency(rate);
 
             bool keep;
             using (var dialog = new KeepDisplaySettingsDialog(description))

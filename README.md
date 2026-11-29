@@ -35,7 +35,7 @@ Windows のタスクトレイに常駐して、メインディスプレイのリ
 - 二重起動はしない (2 つ目は何もせずに終了する)
 - 出力先の切り替えには、Windows が公開していない IPolicyConfig インターフェイスを使う。将来の Windows で使えなくなった場合は、切り替え時にメッセージを表示する
 - 出力先の切り替えで変わるのは「コンソール」と「マルチメディア」の既定デバイスで、Windows の設定画面と同じ。通信用の既定デバイスは変えない
-- 解像度とリフレッシュレートの一覧は EnumDisplaySettings が返す整数値なので、59.94 Hz は 59 Hz、119.88 Hz は 119 Hz のように表示される
+- リフレッシュレートの一覧は、DXGI で取った正確な値で 59.94 Hz、119.88 Hz のように表示する。DXGI で値を 1 つに決められないときは、EnumDisplaySettings の整数値 (59.94 Hz なら 59 Hz) のまま表示する
 - 表示モードは、まずレジストリに保存せずに切り替え、「変更を維持する」を押したときだけ保存する。確認中にアプリが落ちても、保存済みの元の設定は残る
 
 ## プロジェクト構成
@@ -45,6 +45,7 @@ Windows のタスクトレイに常駐して、メインディスプレイのリ
   - `AudioDeviceMonitor.cs`: Core Audio で再生デバイスの一覧と既定のデバイスを取得し、変更を通知する。既定の切り替えも行う
   - `DisplayConfigReader.cs`: QueryDisplayConfig でリフレッシュレートを取得する。失敗時は EnumDisplaySettings を使う
   - `DisplayModeService.cs`: 表示モードの列挙、試験、一時的な切り替え、保存、元に戻す処理
+  - `DxgiModeReader.cs`: DXGI で表示モードを列挙し、リフレッシュレートを分数のまま取得する
   - `KeepDisplaySettingsDialog.cs`: 表示モード変更後の確認ダイアログ
   - `TrayIconRenderer.cs`: 数字を透明背景のアイコンに描画する
   - `TrayApplicationContext.cs`: トレイアイコン、メニュー、更新タイミングの管理

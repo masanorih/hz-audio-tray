@@ -16,7 +16,9 @@ internal static class DisplayModeService
     // ドライバーが異常な数を返しても止まらないようにするための上限。
     private const int MaxModeCount = 4096;
 
-    public static DisplayModeCatalog? LoadCatalog(string deviceName)
+    /// <param name="deviceName">GDI のデバイス名 (\\.\DISPLAY1 など)。</param>
+    /// <param name="currentRefreshRate">QueryDisplayConfig で取った今のリフレッシュレート。</param>
+    public static DisplayModeCatalog? LoadCatalog(string deviceName, RefreshRate currentRefreshRate)
     {
         if (string.IsNullOrEmpty(deviceName))
         {
@@ -41,7 +43,9 @@ internal static class DisplayModeService
             modes.Add(ToDisplayMode(mode));
         }
 
-        return DisplayModeCatalog.Create(modes, ToDisplayMode(current));
+        // 一覧の周波数を 59.94 Hz のような正確な値で表示するために、DXGI のモードも渡す。
+        return DisplayModeCatalog.Create(
+            modes, ToDisplayMode(current), DxgiModeReader.ReadModes(deviceName), currentRefreshRate);
     }
 
     /// <summary>そのモードに切り替えられるかを、実際には変えずに確かめる。</summary>
