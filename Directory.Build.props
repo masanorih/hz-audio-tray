@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- リリースのタグ (v0.1.0 など) は、この値に v を付けたものと一致させる -->
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>HzAudioTray</Product>
     <Copyright>Copyright (c) 2026 Masanori Hara</Copyright>
   </PropertyGroup>
