@@ -13,7 +13,7 @@ using FormsTimer = System.Windows.Forms.Timer;
 namespace HzAudioTray;
 
 /// <summary>
-/// トレイアイコンとメニューを管理する。
+/// トレイアイコン (リフレッシュレートと出力デバイスの 2 つ) とメニューを管理する。
 /// 変更通知 (オーディオ / ディスプレイ / テーマ) を受けたら少し待ってまとめて更新し、
 /// 通知を取りこぼしたときのために定期的にも状態を確かめる。
 /// </summary>
@@ -25,6 +25,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ContextMenuStrip _menu;
     private readonly Font _titleFont;
     private readonly NotifyIcon _notifyIcon;
+    private readonly NotifyIcon _audioNotifyIcon;
     private readonly ToolStripMenuItem _audioItem;
     private readonly ToolStripSeparator _displaysEnd;
     private readonly ToolStripMenuItem _startupItem;
@@ -38,6 +39,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _lastLightTaskbar;
     private int _lastIconSize;
     private Icon? _currentIcon;
+    private Icon? _currentAudioIcon;
     private AboutDialog? _aboutDialog;
     private bool _menuStale;
     private bool _changingDisplayMode;
@@ -87,8 +89,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // クリックされた項目の Click より先に消さないよう、Post で後回しにする。
         _menu.Closed += (_, _) => _uiContext.Post(_ => RebuildDisplayItemsIfStale(), null);
 
+        // NotifyIcon は作った順に ID が振られ、Windows はその ID で表示 / 非表示の設定を覚えている。
+        // 既存の設定がずれないよう、リフレッシュレート、出力デバイスの順に作る。
+        // どちらのアイコンからも同じメニューを開く。
         _notifyIcon = new NotifyIcon { ContextMenuStrip = _menu };
         _notifyIcon.MouseClick += OnNotifyIconMouseClick;
+        _audioNotifyIcon = new NotifyIcon { ContextMenuStrip = _menu };
+        _audioNotifyIcon.MouseClick += OnNotifyIconMouseClick;
 
         _debounceTimer = new FormsTimer { Interval = DebounceMilliseconds };
         _debounceTimer.Tick += (_, _) =>
@@ -111,12 +118,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         RefreshStatus(force: true);
         _notifyIcon.Visible = true;
+        _audioNotifyIcon.Visible = true;
         _pollTimer.Start();
     }
 
     protected override void ExitThreadCore()
     {
         _notifyIcon.Visible = false;
+        _audioNotifyIcon.Visible = false;
         base.ExitThreadCore();
     }
 
@@ -142,10 +151,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
+            _audioNotifyIcon.Visible = false;
+            _audioNotifyIcon.Dispose();
             _menu.Dispose();
             _titleFont.Dispose();
             ReleaseIcon(_currentIcon);
             _currentIcon = null;
+            ReleaseIcon(_currentAudioIcon);
+            _currentAudioIcon = null;
         }
 
         base.Dispose(disposing);
@@ -202,7 +215,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        var snapshot = new StatusSnapshot(SafeGetAudioName(), SafeGetDisplays());
+        var (audioName, audioFormFactor) = SafeGetAudio();
+        var snapshot = new StatusSnapshot(audioName, SafeGetDisplays(), audioFormFactor);
         var lightTaskbar = TrayIconRenderer.IsTaskbarLight();
         var iconSize = SystemInformation.SmallIconSize.Width;
 
@@ -214,8 +228,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        UpdateIcon(StatusFormatter.IconLabel(snapshot), StatusFormatter.IconUnit(snapshot), iconSize, lightTaskbar);
-        _notifyIcon.Text = StatusFormatter.BuildTooltip(snapshot, StatusFormatter.NotifyIconTextMaxLength);
+        ReplaceIcon(
+            _notifyIcon,
+            ref _currentIcon,
+            TrayIconRenderer.RenderIcon(StatusFormatter.IconLabel(snapshot), StatusFormatter.IconUnit(snapshot), iconSize, lightTaskbar));
+        ReplaceIcon(
+            _audioNotifyIcon,
+            ref _currentAudioIcon,
+            TrayIconRenderer.RenderAudioIcon(StatusFormatter.AudioIconKind(snapshot), iconSize, lightTaskbar));
+
+        var tooltip = StatusFormatter.BuildTooltip(snapshot, StatusFormatter.NotifyIconTextMaxLength);
+        _notifyIcon.Text = tooltip;
+        _audioNotifyIcon.Text = tooltip;
         _audioItem.Text = StatusFormatter.AudioMenuText(snapshot);
         if (_menu.Visible)
         {
@@ -231,15 +255,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _lastIconSize = iconSize;
     }
 
-    private string? SafeGetAudioName()
+    private (string? Name, uint? FormFactor) SafeGetAudio()
     {
         try
         {
-            return _audioMonitor?.GetDefaultOutputName();
+            return _audioMonitor?.GetDefaultOutput() ?? (null, null);
         }
         catch (COMException)
         {
-            return null;
+            return (null, null);
         }
     }
 
@@ -255,11 +279,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private void UpdateIcon(string label, string unit, int size, bool lightTaskbar)
+    /// <summary>新しい Icon に差し替えてから、前の Icon を解放する。</summary>
+    private static void ReplaceIcon(NotifyIcon notifyIcon, ref Icon? current, Icon next)
     {
-        var previous = _currentIcon;
-        _currentIcon = TrayIconRenderer.RenderIcon(label, unit, size, lightTaskbar);
-        _notifyIcon.Icon = _currentIcon;
+        var previous = current;
+        current = next;
+        notifyIcon.Icon = next;
         ReleaseIcon(previous);
     }
 
@@ -513,16 +538,16 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private static void ShowWarning(string message) =>
         MessageBox.Show(message, "HzAudioTray", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
-    private void OnNotifyIconMouseClick(object? sender, MouseEventArgs e)
+    private static void OnNotifyIconMouseClick(object? sender, MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left)
+        if (e.Button != MouseButtons.Left || sender is not NotifyIcon notifyIcon)
         {
             return;
         }
 
         // 左クリックでも右クリックと同じ位置にメニューを出す (NotifyIcon の非公開メソッド)。
         var showContextMenu = typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic);
-        showContextMenu?.Invoke(_notifyIcon, null);
+        showContextMenu?.Invoke(notifyIcon, null);
     }
 
     private void ToggleStartup()

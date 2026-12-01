@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 概要
 
-Windows のタスクトレイに常駐し、メインディスプレイのリフレッシュレートと既定のサウンド出力を表示する WinForms アプリ。メニューから出力デバイス、解像度、リフレッシュレートを切り替えられる。利用者向けの説明は `README.md` にある。
+Windows のタスクトレイに常駐し、メインディスプレイのリフレッシュレートと既定のサウンド出力 (名前と、スピーカーかヘッドホンか) を表示する WinForms アプリ。メニューから出力デバイス、解像度、リフレッシュレートを切り替えられる。利用者向けの説明は `README.md` にある。
 
 編集とビルドは WSL / Linux 上で行い、動作は Windows の実機で確かめる。
 
@@ -37,7 +37,7 @@ dotnet test tests/HzAudioTray.Core.Tests --filter "FullyQualifiedName~DisplayMod
 
 ## 構成
 
-- `src/HzAudioTray.Core` (`net48;net10.0`): Windows API に依存しない部分。表示文字列 (`StatusFormatter`)、状態の比較 (`StatusSnapshot`)、表示モード一覧の整理と周波数の対応づけ (`DisplayModeCatalog`)。判断を含むロジックはできるだけここに置き、`tests/HzAudioTray.Core.Tests` (xUnit) でテストする
+- `src/HzAudioTray.Core` (`net48;net10.0`): Windows API に依存しない部分。表示文字列と出力デバイスの種類の判定 (`StatusFormatter`)、状態の比較 (`StatusSnapshot`)、表示モード一覧の整理と周波数の対応づけ (`DisplayModeCatalog`)。判断を含むロジックはできるだけここに置き、`tests/HzAudioTray.Core.Tests` (xUnit) でテストする
 - `src/HzAudioTray` (`net48`, WinForms): Win32 / COM / UI の層。単体テストはなく、Windows の実機で確かめる
 - `net48` にしているのは、Windows 10 / 11 に標準で入っていて利用者が何もインストールせずに済むため。Linux の SDK でも参照アセンブリを NuGet から取ってビルドできる
 
@@ -45,9 +45,16 @@ dotnet test tests/HzAudioTray.Core.Tests --filter "FullyQualifiedName~DisplayMod
 
 中心は `TrayApplicationContext`。
 
-- 状態は `DisplayConfigReader` (QueryDisplayConfig で分数のリフレッシュレート。失敗時は EnumDisplaySettings の整数) と `AudioDeviceMonitor` (Core Audio) から取り、`StatusSnapshot` にまとめる
+- 状態は `DisplayConfigReader` (QueryDisplayConfig で分数のリフレッシュレート。失敗時は EnumDisplaySettings の整数) と `AudioDeviceMonitor` (Core Audio。既定デバイスの名前と `PKEY_AudioEndpoint_FormFactor`) から取り、`StatusSnapshot` にまとめる
 - 変化は Core Audio の `IMMNotificationClient`、`SystemEvents.DisplaySettingsChanged`、`SystemEvents.UserPreferenceChanged` (タスクバーの明暗) で検知し、300 ms のデバウンスでまとめる。取りこぼし対策に 5 秒ごとにも確認し、スナップショットが前回と同じなら何もしない
 - メインディスプレイは、デスクトップ座標の原点 (0, 0) にあるソースで判定する
+
+### トレイアイコン
+
+- `NotifyIcon` を 2 つ使う。リフレッシュレート (数字と単位) と、出力デバイスの種類 (スピーカーかヘッドホンの記号)。ツールチップとメニューは共通
+- WinForms の `NotifyIcon` は作った順に ID が振られ、Windows はその ID で表示 / 非表示の設定を覚えている。既存の設定がずれないよう、リフレッシュレートのアイコンを先に作る
+- スピーカーかヘッドホンかは `StatusFormatter.AudioIconKind` で決める。ヘッドホンとヘッドセットはヘッドホン、それ以外 (種類が取れないときを含む) はスピーカー
+- 記号は Segoe Fluent Icons (なければ Segoe MDL2 Assets) の字形を使う。16 px の格子に合わせて作られているので、em をアイコンの一辺にして拡大縮小せず、位置を整数ピクセルに揃えて描く (縮めると 16 px で線がにじむ)
 
 ### メニュー
 
@@ -91,8 +98,8 @@ EnumDisplaySettings は 59.94 Hz を 59 のように整数でしか返さない�
 - Windows PowerShell 5.1 は BOM なしの UTF-8 を ANSI (日本語環境では CP932) として読むので、`.ps1` は ASCII だけで書く (`install.ps1` も同じ)
 - 内部クラスは、PowerShell から `HzAudioTray.Core.dll` と exe を `Assembly.LoadFrom` で読み込み、リフレクションで呼べる。画面や音を変えずに確かめる方法は次のとおり
   - 表示モード: `DisplayModeService.Test` (`CDS_TEST`) で適用できるかだけを試す
-  - 出力デバイス: 今の既定デバイスの ID で `SetDefaultOutput` を呼ぶ (実際には何も変わらない)
-  - アイコン: `TrayIconRenderer.RenderIcon` の結果を PNG に保存する
+  - 出力デバイス: 今の既定デバイスの ID で `SetDefaultOutput` を呼ぶ (実際には何も変わらない)。名前と種類は `AudioDeviceMonitor.GetDefaultOutput` で読める
+  - アイコン: `TrayIconRenderer.RenderBitmap` / `RenderAudioBitmap` の結果を PNG に保存する
   - ダイアログ: 非表示のまま `Control.CreateControl(bool)` (internal) を `true` で呼んで子コントロールのハンドルを作り、`DrawToBitmap` で画像にする
 - 実際の切り替えやメニューの見た目は、利用者にメニューから試してもらう
 

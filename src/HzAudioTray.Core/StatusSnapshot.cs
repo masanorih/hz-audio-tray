@@ -5,7 +5,7 @@ using System.Linq;
 namespace HzAudioTray.Core;
 
 /// <summary>
-/// ある時点の「既定の出力デバイス」と「ディスプレイ一覧」。
+/// ある時点の「既定の出力デバイス (名前と種類)」と「ディスプレイ一覧」。
 /// 前回と等しければアイコンを描き直さない、という判定に使う。
 /// </summary>
 public sealed class StatusSnapshot : IEquatable<StatusSnapshot>
@@ -23,6 +23,7 @@ public sealed class StatusSnapshot : IEquatable<StatusSnapshot>
         }
 
         AudioDeviceName = audioDeviceName;
+        AudioFormFactor = audioFormFactor;
         _displays = displays.ToArray();
     }
 
@@ -30,7 +31,7 @@ public sealed class StatusSnapshot : IEquatable<StatusSnapshot>
     public string? AudioDeviceName { get; }
 
     /// <summary>既定の出力デバイスの種類 (Windows の EndpointFormFactor の値)。取れないときは null。</summary>
-    public uint? AudioFormFactor => throw new NotImplementedException();
+    public uint? AudioFormFactor { get; }
 
     public IReadOnlyList<DisplayInfo> Displays => _displays;
 
@@ -41,6 +42,7 @@ public sealed class StatusSnapshot : IEquatable<StatusSnapshot>
     public bool Equals(StatusSnapshot? other) =>
         other is not null
         && string.Equals(AudioDeviceName, other.AudioDeviceName, StringComparison.Ordinal)
+        && AudioFormFactor == other.AudioFormFactor
         && _displays.SequenceEqual(other._displays);
 
     public override bool Equals(object? obj) => Equals(obj as StatusSnapshot);
@@ -50,6 +52,7 @@ public sealed class StatusSnapshot : IEquatable<StatusSnapshot>
         unchecked
         {
             var hash = AudioDeviceName is null ? 0 : StringComparer.Ordinal.GetHashCode(AudioDeviceName);
+            hash = (hash * 397) ^ AudioFormFactor.GetHashCode();
             foreach (var display in _displays)
             {
                 hash = (hash * 397) ^ display.GetHashCode();

@@ -19,6 +19,10 @@ public static class StatusFormatter
     private const string NoDisplays = "ディスプレイ情報なし";
     private const string UnknownDisplayName = "不明なディスプレイ";
 
+    // Windows の EndpointFormFactor のうち、ヘッドホンとして描く値。
+    private const uint FormFactorHeadphones = 3;
+    private const uint FormFactorHeadset = 5;
+
     /// <summary>"144" や "59.94" のように小数第 2 位までで表す。不明なら "?"。</summary>
     public static string FormatHz(RefreshRate rate)
     {
@@ -54,7 +58,17 @@ public static class StatusFormatter
     /// 出力デバイス用のアイコンに描く種類。ヘッドホンとヘッドセットはヘッドホン、
     /// それ以外 (種類が取れないときを含む) はスピーカー、デバイスがなければ None。
     /// </summary>
-    public static AudioOutputKind AudioIconKind(StatusSnapshot snapshot) => throw new NotImplementedException();
+    public static AudioOutputKind AudioIconKind(StatusSnapshot snapshot)
+    {
+        if (!HasAudioDevice(snapshot))
+        {
+            return AudioOutputKind.None;
+        }
+
+        return snapshot.AudioFormFactor is FormFactorHeadphones or FormFactorHeadset
+            ? AudioOutputKind.Headphones
+            : AudioOutputKind.Speakers;
+    }
 
     /// <summary>
     /// 1 行目に出力デバイス名、2 行目にリフレッシュレート (メインが先頭) を並べる。

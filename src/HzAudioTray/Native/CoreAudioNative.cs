@@ -200,11 +200,16 @@ internal static class CoreAudioNative
     public const int S_OK = 0;
     public const uint DEVICE_STATE_ACTIVE = 0x00000001;
     public const uint STGM_READ = 0;
+    public const ushort VT_UI4 = 19;
     public const ushort VT_LPWSTR = 31;
 
     /// <summary>PKEY_Device_FriendlyName ("スピーカー (Realtek(R) Audio)" のような表示名)。</summary>
     public static readonly PropertyKey DeviceFriendlyName =
         new(new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14);
+
+    /// <summary>PKEY_AudioEndpoint_FormFactor (スピーカー、ヘッドホンなどの種類。EndpointFormFactor の値)。</summary>
+    public static readonly PropertyKey AudioEndpointFormFactor =
+        new(new Guid("1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"), 0);
 
     [DllImport("ole32.dll")]
     public static extern int PropVariantClear(ref PropVariant value);

@@ -6,7 +6,7 @@ using HzAudioTray.Native;
 namespace HzAudioTray;
 
 /// <summary>
-/// 既定の再生デバイス名の取得と切り替えを行い、デバイスの変化を通知する。
+/// 既定の再生デバイスの名前と種類の取得、切り替えを行い、デバイスの変化を通知する。
 /// Changed はオーディオサービスのスレッドから呼ばれるので、受け手側で UI スレッドへ戻すこと。
 /// </summary>
 internal sealed class AudioDeviceMonitor : IDisposable
@@ -25,23 +25,38 @@ internal sealed class AudioDeviceMonitor : IDisposable
 
     public event EventHandler? Changed;
 
-    /// <summary>既定の再生デバイスの表示名。デバイスがないときは null。</summary>
-    public string? GetDefaultOutputName()
+    /// <summary>
+    /// 既定の再生デバイスの表示名と種類 (EndpointFormFactor の値)。
+    /// デバイスがないときは両方 null、種類だけ取れないときは FormFactor が null。
+    /// </summary>
+    public (string? Name, uint? FormFactor) GetDefaultOutput()
     {
         if (_disposed)
         {
-            return null;
+            return (null, null);
         }
 
         var hr = _enumerator.GetDefaultAudioEndpoint(EDataFlow.Render, ERole.Console, out var device);
         if (hr != CoreAudioNative.S_OK || device is null)
         {
-            return null;
+            return (null, null);
         }
 
         try
         {
-            return ReadFriendlyName(device);
+            if (device.OpenPropertyStore(CoreAudioNative.STGM_READ, out var store) != CoreAudioNative.S_OK || store is null)
+            {
+                return (null, null);
+            }
+
+            try
+            {
+                return (ReadString(store, CoreAudioNative.DeviceFriendlyName), ReadUInt32(store, CoreAudioNative.AudioEndpointFormFactor));
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(store);
+            }
         }
         finally
         {
@@ -173,24 +188,46 @@ internal sealed class AudioDeviceMonitor : IDisposable
 
         try
         {
-            var key = CoreAudioNative.DeviceFriendlyName;
-            if (store.GetValue(ref key, out var value) != CoreAudioNative.S_OK)
-            {
-                return null;
-            }
-
-            try
-            {
-                return value.VarType == CoreAudioNative.VT_LPWSTR ? Marshal.PtrToStringUni(value.Pointer) : null;
-            }
-            finally
-            {
-                CoreAudioNative.PropVariantClear(ref value);
-            }
+            return ReadString(store, CoreAudioNative.DeviceFriendlyName);
         }
         finally
         {
             Marshal.ReleaseComObject(store);
+        }
+    }
+
+    private static string? ReadString(IPropertyStore store, PropertyKey key)
+    {
+        if (store.GetValue(ref key, out var value) != CoreAudioNative.S_OK)
+        {
+            return null;
+        }
+
+        try
+        {
+            return value.VarType == CoreAudioNative.VT_LPWSTR ? Marshal.PtrToStringUni(value.Pointer) : null;
+        }
+        finally
+        {
+            CoreAudioNative.PropVariantClear(ref value);
+        }
+    }
+
+    private static uint? ReadUInt32(IPropertyStore store, PropertyKey key)
+    {
+        if (store.GetValue(ref key, out var value) != CoreAudioNative.S_OK)
+        {
+            return null;
+        }
+
+        try
+        {
+            // VT_UI4 の値は共用体の先頭 4 バイト (Pointer の下位 32 ビット) に入っている。
+            return value.VarType == CoreAudioNative.VT_UI4 ? unchecked((uint)value.Pointer.ToInt64()) : null;
+        }
+        finally
+        {
+            CoreAudioNative.PropVariantClear(ref value);
         }
     }
 
