@@ -116,6 +116,54 @@ public class StatusFormatterTests
         Assert.Equal(string.Empty, StatusFormatter.IconUnit(snapshot));
     }
 
+    // ---- AudioIconKind ----
+
+    [Theory]
+    [InlineData(3u)] // Headphones
+    [InlineData(5u)] // Headset
+    public void AudioIconKind_IsHeadphonesForHeadphonesAndHeadsets(uint formFactor)
+    {
+        var snapshot = new StatusSnapshot("Headphones", [Display("A", 60, true)], formFactor);
+
+        Assert.Equal(AudioOutputKind.Headphones, StatusFormatter.AudioIconKind(snapshot));
+    }
+
+    [Theory]
+    [InlineData(0u)] // RemoteNetworkDevice
+    [InlineData(1u)] // Speakers
+    [InlineData(2u)] // LineLevel
+    [InlineData(6u)] // Handset
+    [InlineData(7u)] // UnknownDigitalPassthrough
+    [InlineData(8u)] // SPDIF
+    [InlineData(9u)] // DigitalAudioDisplayDevice (HDMI / DisplayPort)
+    [InlineData(10u)] // UnknownFormFactor
+    [InlineData(99u)] // 定義されていない値
+    public void AudioIconKind_IsSpeakersForOtherFormFactors(uint formFactor)
+    {
+        var snapshot = new StatusSnapshot("Speakers", [Display("A", 60, true)], formFactor);
+
+        Assert.Equal(AudioOutputKind.Speakers, StatusFormatter.AudioIconKind(snapshot));
+    }
+
+    [Fact]
+    public void AudioIconKind_IsSpeakersWhenFormFactorIsUnknown()
+    {
+        var snapshot = new StatusSnapshot("Speakers", [Display("A", 60, true)], null);
+
+        Assert.Equal(AudioOutputKind.Speakers, StatusFormatter.AudioIconKind(snapshot));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void AudioIconKind_IsNoneWhenNoAudioDevice(string? audioDeviceName)
+    {
+        var snapshot = new StatusSnapshot(audioDeviceName, [Display("A", 60, true)], 3u);
+
+        Assert.Equal(AudioOutputKind.None, StatusFormatter.AudioIconKind(snapshot));
+    }
+
     // ---- BuildTooltip ----
 
     [Fact]

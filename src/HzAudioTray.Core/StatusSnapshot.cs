@@ -12,7 +12,10 @@ public sealed class StatusSnapshot : IEquatable<StatusSnapshot>
 {
     private readonly DisplayInfo[] _displays;
 
-    public StatusSnapshot(string? audioDeviceName, IReadOnlyList<DisplayInfo> displays)
+    /// <param name="audioFormFactor">
+    /// 既定の出力デバイスの種類 (Windows の EndpointFormFactor の値)。取れないときは null。
+    /// </param>
+    public StatusSnapshot(string? audioDeviceName, IReadOnlyList<DisplayInfo> displays, uint? audioFormFactor = null)
     {
         if (displays is null)
         {
@@ -25,6 +28,9 @@ public sealed class StatusSnapshot : IEquatable<StatusSnapshot>
 
     /// <summary>既定の出力デバイス名。デバイスがないときは null。</summary>
     public string? AudioDeviceName { get; }
+
+    /// <summary>既定の出力デバイスの種類 (Windows の EndpointFormFactor の値)。取れないときは null。</summary>
+    public uint? AudioFormFactor => throw new NotImplementedException();
 
     public IReadOnlyList<DisplayInfo> Displays => _displays;
 

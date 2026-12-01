@@ -51,6 +51,12 @@ public static class StatusFormatter
         snapshot.PrimaryDisplay is { RefreshRate.IsKnown: true } ? "Hz" : string.Empty;
 
     /// <summary>
+    /// 出力デバイス用のアイコンに描く種類。ヘッドホンとヘッドセットはヘッドホン、
+    /// それ以外 (種類が取れないときを含む) はスピーカー、デバイスがなければ None。
+    /// </summary>
+    public static AudioOutputKind AudioIconKind(StatusSnapshot snapshot) => throw new NotImplementedException();
+
+    /// <summary>
     /// 1 行目に出力デバイス名、2 行目にリフレッシュレート (メインが先頭) を並べる。
     /// maxLength を超えるときはデバイス名を優先して省略する。
     /// </summary>

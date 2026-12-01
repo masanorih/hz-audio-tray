@@ -56,6 +56,43 @@ public class StatusSnapshotTests
     }
 
     [Fact]
+    public void AudioFormFactor_IsNullWhenOmitted()
+    {
+        var snapshot = new StatusSnapshot("Speakers", [Display("A", 144, true)]);
+
+        Assert.Null(snapshot.AudioFormFactor);
+    }
+
+    [Fact]
+    public void AudioFormFactor_KeepsGivenValue()
+    {
+        var snapshot = new StatusSnapshot("Headphones", [Display("A", 144, true)], 3u);
+
+        Assert.Equal(3u, snapshot.AudioFormFactor);
+    }
+
+    [Fact]
+    public void Equals_IsTrueForSameAudioFormFactor()
+    {
+        var a = new StatusSnapshot("Headphones", [Display("A", 144, true)], 3u);
+        var b = new StatusSnapshot("Headphones", [Display("A", 144, true)], 3u);
+
+        Assert.True(a.Equals(b));
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+    }
+
+    [Fact]
+    public void Equals_IsFalseWhenAudioFormFactorDiffers()
+    {
+        var a = new StatusSnapshot("Realtek", [Display("A", 144, true)], 3u);
+        var b = new StatusSnapshot("Realtek", [Display("A", 144, true)], 1u);
+        var c = new StatusSnapshot("Realtek", [Display("A", 144, true)], null);
+
+        Assert.False(a.Equals(b));
+        Assert.False(a.Equals(c));
+    }
+
+    [Fact]
     public void Equals_IsFalseWhenRefreshRateDiffers()
     {
         var a = new StatusSnapshot("Speakers", [Display("A", 144, true)]);
